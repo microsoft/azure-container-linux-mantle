@@ -475,6 +475,16 @@ func verifyAclGpuSysextInstallation(c cluster.TestCluster) {
 	out = c.MustSSH(m, "sudo nvidia-modprobe -u -c0")
 	c.Logf("nvidia-modprobe: %s", out)
 
+	// Selecting the cuda sysext does not prove which kernel module was loaded.
+	// In particular, T4 coverage must not pass with an open or unknown module.
+	if driverFlavor == "cuda" {
+		out = c.MustSSH(m, "cat /proc/driver/nvidia/version")
+		c.Logf("NVIDIA kernel module version: %s", out)
+		if !isProprietaryNvidiaModule(string(out)) {
+			c.Fatalf("ACL_GPU_DRIVER=cuda requires the proprietary NVIDIA kernel module; /proc/driver/nvidia/version: %q", out)
+		}
+	}
+
 	// Verify nvidia-ctk is available
 	out = c.MustSSH(m, "nvidia-ctk --version")
 	c.Logf("nvidia-ctk: %s", out)
