@@ -709,7 +709,7 @@ func testDockerInfo(expectedFs string, c cluster.TestCluster) {
 	// out the correct driver to be testing for based on our docker version.
 	sv, err := semver.NewVersion(info.ServerVersion)
 	if err != nil {
-		c.Errorf("failed to parse Docker server version: %v", err)
+		c.Fatalf("failed to parse Docker server version: %v", err)
 	}
 
 	if sv.LessThan(semver.Version{Major: 29}) {
