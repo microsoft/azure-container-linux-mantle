@@ -45,6 +45,18 @@ func init() {
 	})
 }
 
+// hasStdout reports whether the container log has a line from stdout.
+func hasStdout(logs []byte) bool {
+	for _, log := range bytes.Split(logs, []byte("\n")) {
+		l := Log{}
+		if err := json.Unmarshal(log, &l); err == nil && l.Stream == "stdout" {
+			return true
+		}
+	}
+
+	return false
+}
+
 func execsnoopTest(c cluster.TestCluster) {
 	m := c.Machines()[0]
 	containerName := "execsnoop"
@@ -71,11 +83,13 @@ func execsnoopTest(c cluster.TestCluster) {
 			return fmt.Errorf("getting running process: %w", err)
 		}
 
-		if len(logs) > 0 {
+		// The tool compiles its program when it starts, and the compiler may
+		// write warnings to stderr: only a line on stdout shows that it traces.
+		if hasStdout(logs) {
 			return nil
 		}
 
-		return fmt.Errorf("no logs, the service has not started yet properly")
+		return fmt.Errorf("no logs on stdout, the service has not started yet properly: %s", logs)
 	}); err != nil {
 		c.Fatalf("unable to get container ready: %v", err)
 	}
@@ -105,8 +119,9 @@ func execsnoopTest(c cluster.TestCluster) {
 			if err := json.Unmarshal(log, &l); err != nil {
 				return fmt.Errorf("Transient error unmarshalling docker log: %v", err)
 			}
+			// stderr holds compiler output, not the trace.
 			if l.Stream == "stderr" {
-				return fmt.Errorf("Transient error: stream should not log to 'stderr'")
+				continue
 			}
 			if strings.Contains(l.Log, "docker info") || strings.Contains(l.Log, "docker top") || strings.Contains(l.Log, "docker logs") {
 				c.Fatal("log should not contain 'docker info' or 'docker top' or 'docker logs'")
